@@ -18,7 +18,7 @@ export default async function EnquiryDetail({ params }: { params: Promise<{ id: 
   const editable = can.editEnquiries(user);
   const rows: [string, React.ReactNode][] = [
     ["Mobile", <a key="p" href={`tel:${e.phone.replace(/\s/g, "")}`} className="underline">{e.phone}</a>],
-    ["Email", <a key="e" href={`mailto:${e.email}`} className="underline">{e.email}</a>],
+    ["Email", e.email ? <a key="e" href={`mailto:${e.email}`} className="underline">{e.email}</a> : "—"],
     ["Preferred contact", e.contactMethod],
     ["Destination", e.destination || "—"],
     ["Dates", e.dateFrom ? `${e.dateFrom}${e.dateTo ? ` → ${e.dateTo}` : ""}` : "Flexible"],
@@ -26,6 +26,7 @@ export default async function EnquiryDetail({ params }: { params: Promise<{ id: 
     ["Guests", `${e.adults} adults, ${e.children} children`],
     ["Budget", e.budget || "—"],
     ["Consent to contact", e.consent ? "Yes" : "No"],
+    ["Source", e.source ?? "Website"],
     ["Source page", e.sourcePage || "—"],
   ];
   return (

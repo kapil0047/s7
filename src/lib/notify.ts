@@ -14,7 +14,7 @@ export async function notifyNewEnquiry(e: Enquiry) {
   if (env.resendKey && env.notifyTo && env.notifyFrom) {
     try {
       const rows: [string, string][] = [
-        ["Enquiry ID", e.id], ["Name", e.name], ["Phone", e.phone], ["Email", e.email], ["Preferred contact", e.contactMethod],
+        ["Enquiry ID", e.id], ["Name", e.name], ["Phone", e.phone], ["Email", e.email], ["Preferred contact", e.contactMethod], ["Source", e.source ?? "Website"],
         ["Services", services], ["Destination", e.destination], ["Dates", [e.dateFrom, e.dateTo].filter(Boolean).join(" → ")],
         ["Time", e.timeSlot], ["Guests", `${e.adults} adults, ${e.children} children`], ["Budget", e.budget], ["Requirements", e.requirements],
       ];
@@ -25,7 +25,7 @@ export async function notifyNewEnquiry(e: Enquiry) {
       const r = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${env.resendKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from: env.notifyFrom, to: env.notifyTo.split(",").map((s) => s.trim()), subject: summary, html, reply_to: e.email }),
+        body: JSON.stringify({ from: env.notifyFrom, to: env.notifyTo.split(",").map((s) => s.trim()), subject: summary, html, ...(e.email ? { reply_to: e.email } : {}) }),
       });
       result.email = r.ok;
       if (!r.ok) console.error("[notify] email failed", r.status, await r.text());

@@ -50,6 +50,10 @@ export const localStore: DataStore = {
     const list = await readJson<Enquiry[]>(enquiriesFile, []);
     return list.find((e) => e.id === id) ?? null;
   },
+  async findByClientToken(token) {
+    const list = await readJson<Enquiry[]>(enquiriesFile, []);
+    return list.find((e) => e.clientToken === token) ?? null;
+  },
   updateEnquiry: (id, patch) =>
     serial(async () => {
       const list = await readJson<Enquiry[]>(enquiriesFile, []);

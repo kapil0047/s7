@@ -14,6 +14,7 @@ export interface DataStore {
   createEnquiry(e: Enquiry): Promise<void>;
   listEnquiries(f?: EnquiryFilter): Promise<Enquiry[]>;
   getEnquiry(id: string): Promise<Enquiry | null>;
+  findByClientToken(token: string): Promise<Enquiry | null>;
   updateEnquiry(id: string, patch: { status?: EnquiryStatus; note?: { by: string; text: string } }): Promise<Enquiry | null>;
   getContent<T>(key: string): Promise<T | null>;
   setContent<T>(key: string, value: T, by?: string): Promise<void>;

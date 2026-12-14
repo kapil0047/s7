@@ -10,3 +10,5 @@ test-results
 *.tsbuildinfo
 next-env.d.ts
 tools/
+.env.production
+.vercel

@@ -9,9 +9,11 @@ import { getServices, getSettings } from "@/lib/cms";
 import { images } from "@/content/images";
 import { whatsappLink } from "@/content/site";
 import { OrganizationJsonLd } from "@/components/seo/JsonLd";
+import { Concierge } from "@/components/concierge/Concierge";
+import { getConciergeSettings } from "@/lib/concierge/settings";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const [services, settings] = await Promise.all([getServices(), getSettings()]);
+  const [services, settings, concierge] = await Promise.all([getServices(), getSettings(), getConciergeSettings()]);
   const nav = services.map((s) => ({ slug: s.slug, index: s.index, name: s.name, tagline: s.tagline, image: { src: images[s.hero].src, alt: images[s.hero].alt } }));
   return (
     <PlanProvider>
@@ -24,7 +26,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <main id="main">{children}</main>
       <Footer services={services} settings={settings} />
       <PlanDrawer services={services.map((s) => ({ slug: s.slug, index: s.index, name: s.name, short: s.short }))} />
-      <FloatingActions whatsapp={whatsappLink(settings.contact.whatsapp)} />
+      <FloatingActions whatsapp={concierge.enabled ? "" : whatsappLink(settings.contact.whatsapp)} />
+      {concierge.enabled && <Concierge whatsapp={settings.contact.whatsapp} teaser={concierge.teaser} />}
       <OrganizationJsonLd settings={settings} />
     </PlanProvider>
   );
