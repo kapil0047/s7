@@ -29,15 +29,25 @@ const toEnquiry = (r: Row): Enquiry => ({
   notes: (r.enquiry_notes || []).map<EnquiryNote>((n) => ({ at: n.created_at, by: n.author, text: n.body })).sort((a, b) => a.at.localeCompare(b.at)),
 });
 
+/** True when the concierge migration (source / client_token columns) has not been applied yet. */
+const missingConciergeColumns = (error: { code?: string; message?: string }) =>
+  error.code === "PGRST204" || error.code === "42703" || /client_token|'source'|\.source|column .*source/i.test(error.message ?? "");
+
 export const supabaseStore: DataStore = {
   mode: "supabase",
   async createEnquiry(e) {
-    const { error } = await serviceClient().from("enquiries").insert({
+    const base = {
       id: e.id, status: e.status, name: e.name, phone: e.phone, email: e.email, contact_method: e.contactMethod,
       consent: e.consent, services: e.services, destination: e.destination, date_from: e.dateFrom || null, date_to: e.dateTo || null,
       time_slot: e.timeSlot, adults: e.adults, children: e.children, budget: e.budget, requirements: e.requirements, source_page: e.sourcePage,
-      source: e.source ?? "Website", client_token: e.clientToken ?? null,
-    });
+    };
+    let { error } = await serviceClient().from("enquiries").insert({ ...base, source: e.source ?? "Website", client_token: e.clientToken ?? null });
+    if (error && missingConciergeColumns(error)) {
+      // Database not yet migrated (20261214000000_concierge.sql): keep enquiries working, note the source in source_page.
+      console.warn("[store] concierge columns missing — run supabase/migrations/20261214000000_concierge.sql");
+      const note = e.source && e.source !== "Website" ? ` [${e.source}]` : "";
+      ({ error } = await serviceClient().from("enquiries").insert({ ...base, source_page: `${e.sourcePage}${note}`.slice(0, 200) }));
+    }
     if (error) throw new Error(`Supabase insert failed: ${error.message}`);
   },
   async listEnquiries(f = {}) {
@@ -62,6 +72,7 @@ export const supabaseStore: DataStore = {
   },
   async findByClientToken(token) {
     const { data, error } = await serviceClient().from("enquiries").select("*, enquiry_notes(created_at, author, body)").eq("client_token", token).maybeSingle();
+    if (error && missingConciergeColumns(error)) return null;
     if (error) throw new Error(error.message);
     return data ? toEnquiry(data as Row) : null;
   },
