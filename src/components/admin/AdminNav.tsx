@@ -12,6 +12,7 @@ const items = [
   ["Services", "/admin/services"],
   ["Experiences", "/admin/experiences"],
   ["Gallery", "/admin/gallery"],
+  ["AI Concierge", "/admin/concierge"],
   ["Settings", "/admin/settings"],
 ] as const;
 

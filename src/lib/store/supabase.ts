@@ -16,6 +16,7 @@ type Row = {
   name: string; phone: string; email: string; contact_method: Enquiry["contactMethod"]; consent: boolean;
   services: Enquiry["services"]; destination: string; date_from: string | null; date_to: string | null;
   time_slot: string; adults: number; children: number; budget: string; requirements: string; source_page: string;
+  source?: Enquiry["source"] | null; client_token?: string | null;
   enquiry_notes?: { created_at: string; author: string; body: string }[];
 };
 
@@ -24,7 +25,7 @@ const toEnquiry = (r: Row): Enquiry => ({
   name: r.name, phone: r.phone, email: r.email, contactMethod: r.contact_method, consent: r.consent,
   services: r.services || [], destination: r.destination || "", dateFrom: r.date_from || "", dateTo: r.date_to || "",
   timeSlot: r.time_slot || "", adults: r.adults || 0, children: r.children || 0, budget: r.budget || "",
-  requirements: r.requirements || "", sourcePage: r.source_page || "",
+  requirements: r.requirements || "", sourcePage: r.source_page || "", source: r.source || "Website", clientToken: r.client_token || undefined,
   notes: (r.enquiry_notes || []).map<EnquiryNote>((n) => ({ at: n.created_at, by: n.author, text: n.body })).sort((a, b) => a.at.localeCompare(b.at)),
 });
 
@@ -35,6 +36,7 @@ export const supabaseStore: DataStore = {
       id: e.id, status: e.status, name: e.name, phone: e.phone, email: e.email, contact_method: e.contactMethod,
       consent: e.consent, services: e.services, destination: e.destination, date_from: e.dateFrom || null, date_to: e.dateTo || null,
       time_slot: e.timeSlot, adults: e.adults, children: e.children, budget: e.budget, requirements: e.requirements, source_page: e.sourcePage,
+      source: e.source ?? "Website", client_token: e.clientToken ?? null,
     });
     if (error) throw new Error(`Supabase insert failed: ${error.message}`);
   },
@@ -55,6 +57,11 @@ export const supabaseStore: DataStore = {
   },
   async getEnquiry(id) {
     const { data, error } = await serviceClient().from("enquiries").select("*, enquiry_notes(created_at, author, body)").eq("id", id).maybeSingle();
+    if (error) throw new Error(error.message);
+    return data ? toEnquiry(data as Row) : null;
+  },
+  async findByClientToken(token) {
+    const { data, error } = await serviceClient().from("enquiries").select("*, enquiry_notes(created_at, author, body)").eq("client_token", token).maybeSingle();
     if (error) throw new Error(error.message);
     return data ? toEnquiry(data as Row) : null;
   },

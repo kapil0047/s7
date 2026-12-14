@@ -41,7 +41,18 @@ export async function POST(req: NextRequest) {
 
   try {
     const store = getStore();
-    await store.createEnquiry(enquiry);
+    // A repeated submission of the same enquiry (double click, retry) returns the original reference.
+    if (enquiry.clientToken) {
+      const existing = await store.findByClientToken(enquiry.clientToken);
+      if (existing) return NextResponse.json({ ok: true, id: existing.id, duplicate: true }, { status: 200 });
+    }
+    try {
+      await store.createEnquiry(enquiry);
+    } catch (err) {
+      const existing = enquiry.clientToken ? await store.findByClientToken(enquiry.clientToken).catch(() => null) : null;
+      if (existing) return NextResponse.json({ ok: true, id: existing.id, duplicate: true }, { status: 200 });
+      throw err;
+    }
   } catch (err) {
     if (err instanceof StoreUnavailableError) {
       console.error("[enquiries]", err.message);

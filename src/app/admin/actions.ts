@@ -9,6 +9,7 @@ import { ENQUIRY_STATUSES } from "@/lib/enquiry-schema";
 import { getAvailability, getGallery, getSettings, type ExperienceOverride, type GalleryEntry, type ServiceOverride, type SiteSettings, type Testimonial } from "@/lib/cms";
 import { galleryCategories } from "@/content/gallery";
 import { getService } from "@/content/services";
+import { defaultConcierge, normaliseConcierge } from "@/lib/concierge/settings";
 
 export type ActionState = { ok?: boolean; error?: string; message?: string };
 
@@ -181,4 +182,47 @@ export async function saveTestimonialAction(_: ActionState, fd: FormData): Promi
   await getStore().setContent("settings", { ...current, testimonials: list }, u.email);
   revalidateSite();
   return { ok: true, message: "Testimonials updated." };
+}
+
+/* ── AI Concierge ── */
+const QUICK_ACTION_NAMES = ["services", "message", "plan", "handover", "whatsapp"] as const;
+export async function saveConciergeAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireAdmin(can.editContent);
+  const lines = (v: string) => v.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+
+  const quickReplies = lines(str(fd.get("quickReplies"), 4000)).map((l) => {
+    const [label = "", action = "message", message = ""] = l.split("|").map((x) => x.trim());
+    const a = (QUICK_ACTION_NAMES as readonly string[]).includes(action) ? (action as (typeof QUICK_ACTION_NAMES)[number]) : "message";
+    return { label, action: a, message: a === "message" ? message || label : undefined };
+  });
+  const faqs = lines(str(fd.get("faqs"), 20000)).map((l) => {
+    const i = l.indexOf("|");
+    return i < 0 ? { q: "", a: "" } : { q: l.slice(0, i).trim(), a: l.slice(i + 1).trim() };
+  });
+  if (faqs.some((f) => !f.q || !f.a)) return { error: "Each FAQ line needs a question and an answer separated by “|”." };
+
+  const next = normaliseConcierge({
+    enabled: fd.get("enabled") === "on",
+    aiEnabled: fd.get("aiEnabled") === "on",
+    welcome: str(fd.get("welcome"), 600),
+    teaser: str(fd.get("teaser"), 80),
+    quickReplies,
+    faqs,
+    businessInfo: str(fd.get("businessInfo"), 3000),
+    limits: { dailyAiMessages: Number(fd.get("dailyAiMessages")), perConversation: Number(fd.get("perConversation")), perIpPer10Min: Number(fd.get("perIpPer10Min")) },
+  });
+  if (!quickReplies.length) next.quickReplies = defaultConcierge.quickReplies;
+
+  // Contact details are shared with the rest of the website (Settings → Contact details).
+  const whatsapp = str(fd.get("whatsapp"), 20).replace(/\D/g, "");
+  if (whatsapp && (whatsapp.length < 10 || whatsapp.length > 15)) return { error: "WhatsApp number must be 10–15 digits including the country code, e.g. 9198xxxxxxxx." };
+  const phone = str(fd.get("phone"), 40);
+  const email = str(fd.get("email"), 200);
+  if (email && !z.string().email().safeParse(email).success) return { error: "Please enter a valid email address." };
+  const current = await getSettings();
+  const store = getStore();
+  await store.setContent("concierge", next, u.email);
+  await store.setContent("settings", { ...current, contact: { ...current.contact, whatsapp, phone, email } }, u.email);
+  revalidateSite();
+  return { ok: true, message: "AI Concierge settings saved." };
 }
